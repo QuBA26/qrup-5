@@ -1,0 +1,21 @@
+import pandas as pd, matplotlib 
+matplotlib.use("Agg") 
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LinearRegression 
+from sklearn.metrics import mean_absolute_error as mae 
+ham = pd.read_csv("qrup5_qiymetler.csv", encoding="utf-8-sig") 
+print(ham.shape, ham.dtypes, ham.isna().sum(), "Təkrar:", ham.duplicated().sum(),      
+  sorted(ham["mehsul"].unique()), ham["qiymet"].describe(), sep="\n") 
+M = ["Çörək (ədəd)", "Süd (1 L)", "Benzin (1 L)", "Düyü (1 kq)", "Tərəvəz yağı (1 L)"] 
+acar = lambda s: str(s).strip().lower().replace("ı", "i") 
+ad = {acar(m): m for m in M} df = ham.assign(mehsul=ham["mehsul"].map(lambda s: ad[acar(s)]),             
+          qiymet=pd.to_numeric(ham["qiymet"].astype(str).str.replace(",", "."), errors="coerce"))
+df = df.groupby(["ay", "mehsul"], as_index=False)["qiymet"].median() 
+p = df.pivot(index="ay", columns="mehsul", values="qiymet")[M] 
+p = p.mask(p <= 0) 
+med = p.rolling(5, center=True, min_periods=1).median()
+kenar = (p / med - 1).abs() > 0.30 
+bos_say, kenar_say = int(p.isna().sum().sum()), int(kenar.sum().sum()) 
+p = p.mask(kenar).interpolate(limit_direction="both").round(3) 
+assert len(p) == 36 and p.notna().all().all() 
+p.to_csv("qrup5_qiymetler_temiz.csv", encoding="utf-8-sig")
